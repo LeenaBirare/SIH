@@ -1,0 +1,1327 @@
+<!-- 
+1. Dashboards
+
+You’ll need two main dashboards for clarity:
+
+1. Mine Planner Dashboard (Primary User)
+
+Used by engineers, planners, operators.
+
+Focused on monitoring, prediction, alerts.
+
+2. Admin/Analyst Dashboard (Optional for prototype, must for real deployment)
+
+Manage data inputs, sensors, system configuration.
+
+Manage user roles, access, and alert thresholds.
+
+👉 For prototype → Start with only Mine Planner Dashboard.
+
+2. Pages
+(A) Landing Page
+
+Brief intro of system.
+
+Login / Register.
+
+(B) Dashboard Home
+
+Overview panel with:
+
+Current slope stability status.
+
+Risk level indicators (Low/Medium/High).
+
+Active alerts (SMS/Email logs).
+
+(C) Risk Map Page
+
+Interactive real-time mine map (from DEM + drone + sensor data).
+
+Heatmap visualization of vulnerable zones.
+
+Layer toggle (DEM, rainfall, vibration, displacement).
+
+(D) Forecast & Analytics Page
+
+Probability-based forecasts (e.g., "Rockfall risk in Zone A = 78% in next 24h").
+
+Time-series graphs of geotechnical + environmental parameters.
+
+Event timeline (past rockfalls detected vs predicted).
+
+(E) Alerts & Action Page
+
+Generated alerts with severity.
+
+Recommended mitigation actions (e.g., "Evacuate Zone B", "Reinforce slope").
+
+Exportable PDF/CSV reports.
+
+(F) Settings / Admin (Add later)
+
+Sensor management.
+
+User management.
+
+Alert thresholds.
+
+3. Sections (within Dashboard)
+
+Navigation Sidebar
+
+Overview
+
+Risk Map
+
+Forecast & Analytics
+
+Alerts
+
+Settings
+
+Top Bar
+
+Date & Time
+
+Mine site selector
+
+Notifications
+
+Main Panels
+
+Map (visual)
+
+Graphs (time-series)
+
+Alerts (cards/list)
+
+4. Model Workflow (How AI Works)
+
+Data Input Layer
+
+DEM (terrain slope & elevation).
+
+Drone images (converted to orthophotos/3D mesh).
+
+Geotechnical sensors (strain, displacement, pore pressure).
+
+Environmental data (rainfall, temperature, vibration).
+
+Preprocessing Layer
+
+Clean + normalize sensor data.
+
+Convert DEM + drone imagery into slope stability features.
+
+Fuse multi-source data into a single time-series + spatial dataset.
+
+Prediction Layer (ML Model)
+
+ML model (e.g., Random Forest, Gradient Boosting, or LSTM for time-series).
+
+Outputs: Probability of rockfall per zone (0–100%).
+
+Detects early warning signals (sharp displacement, rainfall threshold crossing).
+
+Visualization & Alerts
+
+Push probabilities into risk map (color-coded: Green/Yellow/Red).
+
+Trigger alerts if probability > threshold.
+
+Store forecasts for trend analysis.
+
+5. Prediction Results (Model Outputs)
+
+Real-time risk map (zones marked safe/at risk).
+
+Probability scores (e.g., "Zone B: 82% risk in 12h").
+
+Forecast curves (risk trend over next hours/days).
+
+Alert triggers (high-risk → send SMS/email).
+
+Suggested action plan (auto-generated mitigation).
+
+6. Must-Have (Prototype Scope)
+
+One Mine Planner Dashboard with:
+
+Upload DEM/Drone data (mock or sample dataset).
+
+Display risk heatmap (basic simulation).
+
+Show probability prediction results (mock ML).
+
+Basic alerts system (console/email mock).
+
+Simple ML pipeline with synthetic data if real not available.
+
+7. Add-ons (Future Enhancements)
+
+Real-time IoT sensor integration.
+
+Mobile app for field engineers.
+
+Multi-site support (switch between mine sites).
+
+3D visualization of slopes.
+
+Integration with cheap off-the-shelf sensors.
+
+Adaptive ML model retraining (learns from new rockfall events).
+
+Cloud-based deployment with APIs.
+
+✅ Prototype Minimum = Dashboard (Overview + Risk Map + Forecast + Alerts) + Mock AI Predictions.
+✅ Full System = Add IoT + real DEM/Drone pipelines + automated alerts. 
+-->
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoAlert - AI Rockfall Prediction System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #2A4B5A;
+            --secondary: #4F8A5C;
+            --accent: #D8973C;
+            --danger: #B35444;
+            --warning: #E3B448;
+            --background: #F5F5F0;
+            --card: #FFFFFF;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--background);
+            color: #333;
+        }
+        
+        .navbar {
+            background: linear-gradient(90deg, var(--primary) 0%, #1e3c47 100%);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .card {
+            background-color: var(--card);
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease;
+        }
+        
+        .card:hover {
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+            transform: translateY(-2px);
+        }
+        
+        .risk-low {
+            background-color: var(--secondary);
+            color: white;
+        }
+        
+        .risk-medium {
+            background-color: var(--warning);
+            color: #333;
+        }
+        
+        .risk-high {
+            background-color: var(--danger);
+            color: white;
+        }
+        
+        .map-container {
+            height: 450px;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        .notification-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--danger);
+            border-radius: 50%;
+            display: inline-block;
+            margin-left: 5px;
+        }
+        
+        .sensor-status {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+        
+        .sensor-active {
+            background-color: var(--secondary);
+        }
+        
+        .sensor-warning {
+            background-color: var(--warning);
+        }
+        
+        .sensor-inactive {
+            background-color: #ccc;
+        }
+        
+        .tab-button {
+            padding: 12px 20px;
+            border-radius: 8px 8px 0 0;
+            background-color: #e2e8f0;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .tab-button.active {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        .alert-banner {
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 0.8; }
+            50% { opacity: 1; }
+            100% { opacity: 0.8; }
+        }
+        
+        .weather-widget {
+            background: linear-gradient(135deg, #537895 0%, #09203f 100%);
+            color: white;
+            border-radius: 12px;
+        }
+        
+        .drone-feed {
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .drone-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px;
+        }
+        
+        .progress-bar {
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            background-color: #e2e8f0;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            border-radius: 4px;
+        }
+        
+        /* Fix for Leaflet map */
+        #map {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        /* Ensure map container is properly sized */
+        .leaflet-container {
+            height: 100%;
+            width: 100%;
+        }
+        
+        /* Chart container fixes */
+        .chart-container {
+            position: relative;
+            height: 250px;
+            width: 100%;
+        }
+        
+        /* Rockfall Engine Styles */
+        .ml-visualization {
+            background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+            border-radius: 8px;
+            padding: 20px;
+            position: relative;
+            height: 300px;
+        }
+        
+        .neuron {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            position: absolute;
+        }
+        
+        .connection {
+            position: absolute;
+            height: 3px;
+            background: var(--secondary);
+            transform-origin: 0 50%;
+        }
+        
+        .prediction-input {
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            transition: all 0.3s ease;
+        }
+        
+        .prediction-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(42, 75, 90, 0.1);
+        }
+        
+        .upload-area {
+            border: 2px dashed #cbd5e0;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .upload-area:hover {
+            border-color: var(--primary);
+            background-color: #f8fafc;
+        }
+        
+        .image-preview {
+            max-width: 100%;
+            max-height: 200px;
+            border-radius: 8px;
+            margin-top: 15px;
+        }
+        
+        .sidebar {
+            width: 250px;
+            background: var(--primary);
+            color: white;
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            padding-top: 80px;
+            z-index: 100;
+            transition: all 0.3s ease;
+        }
+        
+        .sidebar-item {
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .sidebar-item:hover, .sidebar-item.active {
+            background: rgba(255, 255, 255, 0.1);
+        }
+        
+        .sidebar-item i {
+            margin-right: 10px;
+            width: 20px;
+            text-align: center;
+        }
+        
+        .main-content {
+            margin-left: 250px;
+            transition: all 0.3s ease;
+            min-height: 100vh;
+        }
+        
+        .page {
+            display: none;
+            padding: 20px;
+        }
+        
+        .page.active {
+            display: block;
+        }
+        
+        .risk-indicator {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 5px;
+        }
+        
+        @media (max-width: 768px) {
+            .map-container {
+                height: 350px;
+            }
+            
+            .sidebar {
+                width: 70px;
+            }
+            
+            .sidebar-item span {
+                display: none;
+            }
+            
+            .sidebar-item i {
+                margin-right: 0;
+            }
+            
+            .main-content {
+                margin-left: 70px;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Navigation Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-item active" data-page="dashboard">
+            <i class="fas fa-tachometer-alt"></i>
+            <span>Dashboard</span>
+        </div>
+        <div class="sidebar-item" data-page="risk-map">
+            <i class="fas fa-map-marked-alt"></i>
+            <span>Risk Map</span>
+        </div>
+        <div class="sidebar-item" data-page="forecast">
+            <i class="fas fa-chart-line"></i>
+            <span>Forecast & Analytics</span>
+        </div>
+        <div class="sidebar-item" data-page="alerts">
+            <i class="fas fa-bell"></i>
+            <span>Alerts & Actions</span>
+        </div>
+        <div class="sidebar-item" data-page="prediction-engine">
+            <i class="fas fa-brain"></i>
+            <span>Prediction Engine</span>
+        </div>
+        <div class="sidebar-item" data-page="data-upload">
+            <i class="fas fa-upload"></i>
+            <span>Data Upload</span>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Navigation Bar -->
+        <nav class="navbar text-white py-4 px-6">
+            <div class="container mx-auto flex justify-between items-center">
+                <div class="flex items-center">
+                    <i class="fas fa-mountain text-2xl text-[var(--accent)] mr-3"></i>
+                    <h1 class="text-2xl font-bold">GeoAlert</h1>
+                    <span class="ml-3 text-sm bg-[var(--accent)] px-2 py-1 rounded-full">AI Rockfall Prediction</span>
+                </div>
+                <div class="flex items-center">
+                    <div class="mr-4 relative">
+                        <select class="bg-[#1e3c47] text-white px-3 py-1 rounded-md">
+                            <option>Copper Mine Site A</option>
+                            <option>Iron Mine Site B</option>
+                            <option>Gold Mine Site C</option>
+                        </select>
+                    </div>
+                    <div class="mr-4">
+                        <i class="fas fa-bell text-xl"></i>
+                        <span class="notification-dot"></span>
+                    </div>
+                    <div class="flex items-center">
+                        <div class="w-10 h-10 rounded-full bg-gray-600 flex items-center justify-center mr-2">
+                            <span class="text-white font-bold">PM</span>
+                        </div>
+                        <div>
+                            <p class="text-sm">Paul Miner</p>
+                            <p class="text-xs text-gray-300">Mine Planner</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Dashboard Page -->
+        <div class="page active" id="dashboard">
+            <div class="container mx-auto px-4 py-6">
+                <!-- Alert Banner -->
+                <div class="alert-banner bg-[var(--danger)] text-white p-4 rounded-lg mb-6 flex items-center justify-between">
+                    <div class="flex items-center">
+                        <i class="fas fa-exclamation-triangle text-2xl mr-3"></i>
+                        <div>
+                            <p class="font-bold">HIGH RISK ALERT: Sector B</p>
+                            <p>78% probability of rockfall in the next 24 hours. Immediate action required.</p>
+                        </div>
+                    </div>
+                    <button class="bg-white text-[var(--danger)] px-4 py-2 rounded-md font-semibold">View Details</button>
+                </div>
+
+                <!-- Dashboard Overview -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+                    <div class="card p-5">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold text-gray-700">Safe Zones</h3>
+                            <i class="fas fa-check-circle text-2xl text-[var(--secondary)]"></i>
+                        </div>
+                        <p class="text-3xl font-bold">12</p>
+                        <div class="progress-bar mt-2">
+                            <div class="progress-fill risk-low" style="width: 60%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="card p-5">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold text-gray-700">Moderate Risk</h3>
+                            <i class="fas fa-exclamation-triangle text-2xl text-[var(--warning)]"></i>
+                        </div>
+                        <p class="text-3xl font-bold">5</p>
+                        <div class="progress-bar mt-2">
+                            <div class="progress-fill risk-medium" style="width: 25%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="card p-5">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold text-gray-700">High Risk</h3>
+                            <i class="fas fa-times-circle text-2xl text-[var(--danger)]"></i>
+                        </div>
+                        <p class="text-3xl font-bold">3</p>
+                        <div class="progress-bar mt-2">
+                            <div class="progress-fill risk-high" style="width: 15%"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="card p-5">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-lg font-semibold text-gray-700">Active Sensors</h3>
+                            <i class="fas fa-satellite-dish text-2xl text-[var(--primary)]"></i>
+                        </div>
+                        <p class="text-3xl font-bold">142/150</p>
+                        <div class="progress-bar mt-2">
+                            <div class="progress-fill bg-[var(--primary)]" style="width: 95%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Content Area -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                    <!-- Left Column -->
+                    <div class="lg:col-span-2">
+                        <!-- Risk Map Preview -->
+                        <div class="card p-5 mb-6">
+                            <h2 class="text-xl font-semibold text-gray-800 mb-4">Risk Heatmap Overview</h2>
+                            <div class="map-container">
+                                <div id="map-dashboard"></div>
+                            </div>
+                            <div class="flex justify-between mt-4">
+                                <div class="flex items-center">
+                                    <div class="w-4 h-4 risk-low rounded-sm mr-2"></div>
+                                    <span class="text-sm">Low Risk</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <div class="w-4 h-4 risk-medium rounded-sm mr-2"></div>
+                                    <span class="text-sm">Medium Risk</span>
+                                </div>
+                                <div class="flex items-center">
+                                    <div class="w-4 h-4 risk-high rounded-sm mr-2"></div>
+                                    <span class="text-sm">High Risk</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recent Alerts -->
+                        <div class="card p-5">
+                            <h2 class="text-xl font-semibold text-gray-800 mb-4">Recent Alerts</h2>
+                            <div class="space-y-4">
+                                <div class="flex items-center p-3 bg-red-50 rounded-lg">
+                                    <div class="risk-high rounded-full w-3 h-3 mr-3"></div>
+                                    <div class="flex-1">
+                                        <p class="font-medium">High risk in Sector B</p>
+                                        <p class="text-sm text-gray-600">10:45 AM • Probability: 78%</p>
+                                    </div>
+                                    <button class="text-[var(--primary)] text-sm font-semibold">View</button>
+                                </div>
+                                <div class="flex items-center p-3 bg-yellow-50 rounded-lg">
+                                    <div class="risk-medium rounded-full w-3 h-3 mr-3"></div>
+                                    <div class="flex-1">
+                                        <p class="font-medium">Moderate risk in Sector E</p>
+                                        <p class="text-sm text-gray-600">09:20 AM • Probability: 65%</p>
+                                    </div>
+                                    <button class="text-[var(--primary)] text-sm font-semibold">View</button>
+                                </div>
+                                <div class="flex items-center p-3 bg-green-50 rounded-lg">
+                                    <div class="risk-low rounded-full w-3 h-3 mr-3"></div>
+                                    <div class="flex-1">
+                                        <p class="font-medium">Low risk in Sector A</p>
+                                        <p class="text-sm text-gray-600">Yesterday • Probability: 32%</p>
+                                    </div>
+                                    <button class="text-[var(--primary)] text-sm font-semibold">View</button>
+                                </div>
+                            </div>
+                            <button class="w-full mt-4 border border-[var(--primary)] text-[var(--primary)] py-2 rounded-md text-sm">
+                                View All Alerts
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Right Column -->
+                    <div>
+                        <!-- Weather Widget -->
+                        <div class="weather-widget p-5 mb-6">
+                            <h2 class="text-xl font-semibold mb-4">Weather Conditions</h2>
+                            <div class="flex items-center mb-4">
+                                <i class="fas fa-cloud-sun-rain text-4xl mr-4"></i>
+                                <div>
+                                    <p class="text-3xl font-bold">28°C</p>
+                                    <p>Mostly cloudy</p>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div>
+                                    <p class="text-sm">Precipitation</p>
+                                    <p class="font-semibold">35mm</p>
+                                </div>
+                                <div>
+                                    <p class="text-sm">Humidity</p>
+                                    <p class="font-semibold">65%</p>
+                                </div>
+                                <div>
+                                    <p class="text-sm">Wind</p>
+                                    <p class="font-semibold">12 km/h</p>
+                                </div>
+                                <div>
+                                    <p class="text-sm">Pressure</p>
+                                    <p class="font-semibold">1013 hPa</p>
+                                </div>
+                            </div>
+                            <div class="mt-4 pt-4 border-t border-gray-700">
+                                <p class="text-sm"><i class="fas fa-exclamation-circle mr-2"></i>High rainfall may increase rockfall risk</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Prediction Panel -->
+                        <div class="card p-5 mb-6">
+                            <h2 class="text-xl font-semibold text-gray-800 mb-4">Sector Risk Assessment</h2>
+                            
+                            <div class="mb-6">
+                                <div class="flex justify-between mb-1">
+                                    <span class="text-sm">Sector A</span>
+                                    <span class="text-sm">32%</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                    <div class="bg-[var(--secondary)] h-2.5 rounded-full" style="width: 32%"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-6">
+                                <div class="flex justify-between mb-1">
+                                    <span class="text-sm">Sector B</span>
+                                    <span class="text-sm">78%</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                    <div class="bg-[var(--danger)] h-2.5 rounded-full" style="width: 78%"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-6">
+                                <div class="flex justify-between mb-1">
+                                    <span class="text-sm">Sector C</span>
+                                    <span class="text-sm">45%</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                    <div class="bg-[var(--warning)] h-2.5 rounded-full" style="width: 45%"></div>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-6">
+                                <div class="flex justify-between mb-1">
+                                    <span class="text-sm">Sector D</span>
+                                    <span class="text-sm">23%</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                    <div class="bg-[var(--secondary)] h-2.5 rounded-full" style="width: 23%"></div>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span class="text-sm">Sector E</span>
+                                    <span class="text-sm">65%</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                    <div class="bg-[var(--warning)] h-2.5 rounded-full" style="width: 65%"></div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Drone Feed -->
+                        <div class="card overflow-hidden mb-6">
+                            <div class="drone-feed">
+                                <div class="bg-gray-800 h-48 flex items-center justify-center">
+                                    <i class="fas fa-drone text-4xl text-gray-600"></i>
+                                </div>
+                                <div class="drone-overlay">
+                                    <p class="text-sm">Live Drone Feed: Sector B Inspection</p>
+                                </div>
+                            </div>
+                            <div class="p-4">
+                                <h3 class="font-semibold mb-2">Drone Inspection</h3>
+                                <p class="text-sm text-gray-600">Last updated: 10 minutes ago</p>
+                                <div class="flex mt-3">
+                                    <button class="flex-1 bg-[var(--primary)] text-white py-2 px-3 rounded-md text-sm mr-2">
+                                        <i class="fas fa-play mr-1"></i> View Live
+                                    </button>
+                                    <button class="flex-1 border border-[var(--primary)] text-[var(--primary)] py-2 px-3 rounded-md text-sm">
+                                        <i class="fas fa-download mr-1"></i> Report
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Plan Section -->
+                <div class="card p-5 mb-6">
+                    <h2 class="text-xl font-semibold text-gray-800 mb-4">Recommended Safety Measures</h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-blue-50 p-4 rounded-lg">
+                            <i class="fas fa-hard-hat text-2xl text-blue-600 mb-2"></i>
+                            <h3 class="font-semibold mb-1">Personnel Safety</h3>
+                            <p class="text-sm">Evacuate high-risk areas and restrict access to authorized personnel only.</p>
+                        </div>
+                        <div class="bg-yellow-50 p-4 rounded-lg">
+                            <i class="fas fa-tools text-2xl text-yellow-600 mb-2"></i>
+                            <h3 class="font-semibold mb-1">Slope Reinforcement</h3>
+                            <p class="text-sm">Install additional rock bolts and mesh in vulnerable areas.</p>
+                        </div>
+                        <div class="bg-green-50 p-4 rounded-lg">
+                            <i class="fas fa-satellite-dish text-2xl text-green-600 mb-2"></i>
+                            <h3 class="font-semibold mb-1">Monitoring</h3>
+                            <p class="text-sm">Increase sensor monitoring frequency to every 15 minutes.</p>
+                        </div>
+                        <div class="bg-red-50 p-4 rounded-lg">
+                            <i class="fas fa-exclamation-triangle text-2xl text-red-600 mb-2"></i>
+                            <h3 class="font-semibold mb-1">Emergency Protocol</h3>
+                            <p class="text-sm">Activate emergency response team and review evacuation procedures.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Risk Map Page -->
+        <div class="page" id="risk-map">
+            <div class="container mx-auto px-4 py-6">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-6">Risk Map Visualization</h2>
+                
+                <div class="card p-5 mb-6">
+                    <div class="flex flex-wrap gap-2 mb-4">
+                        <button class="bg-[var(--primary)] text-white px-4 py-2 rounded-md text-sm">DEM View</button>
+                        <button class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm">Rainfall Overlay</button>
+                        <button class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm">Vibration Overlay</button>
+                        <button class="bg-gray-200 text-gray-700 px-4 py-2 rounded-md text-sm">Displacement Overlay</button>
+                    </div>
+                    
+                    <div class="map-container">
+                        <div id="map-risk"></div>
+                    </div>
+                    
+                    <div class="flex justify-between mt-4">
+                        <div class="flex items-center">
+                            <div class="w-4 h-4 risk-low rounded-sm mr-2"></div>
+                            <span class="text-sm">Low Risk</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-4 h-4 risk-medium rounded-sm mr-2"></div>
+                            <span class="text-sm">Medium Risk</span>
+                        </div>
+                        <div class="flex items-center">
+                            <div class="w-4 h-4 risk-high rounded-sm mr-2"></div>
+                            <span class="text-sm">High Risk</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="card p-5">
+                        <h3 class="text-lg font-semibold mb-4">Sensor Network Status</h3>
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-center">
+                                    <span class="sensor-status sensor-active"></span>
+                                    <span>Displacement Sensors</span>
+                                </div>
+                                <span class="text-sm">24/24 Active</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-center">
+                                    <span class="sensor-status sensor-active"></span>
+                                    <span>Vibration Sensors</span>
+                                </div>
+                                <span class="text-sm">18/20 Active</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-center">
+                                    <span class="sensor-status sensor-warning"></span>
+                                    <span>Strain Sensors</span>
+                                </div>
+                                <span class="text-sm">14/16 Active</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <div class="flex items-center">
+                                    <span class="sensor-status sensor-active"></span>
+                                    <span>Weather Stations</span>
+                                </div>
+                                <span class="text-sm">5/5 Active</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card p-5">
+                        <h3 class="text-lg font-semibold mb-4">Zone Details</h3>
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center p-3 bg-red-50 rounded-lg">
+                                <div class="flex items-center">
+                                    <div class="risk-high rounded-full w-3 h-3 mr-3"></div>
+                                    <span>Sector B</span>
+                                </div>
+                                <span class="font-semibold">78% Risk</span>
+                            </div>
+                            <div class="flex justify-between items-center p-3 bg-yellow-50 rounded-lg">
+                                <div class="flex items-center">
+                                    <div class="risk-medium rounded-full w-3 h-3 mr-3"></div>
+                                    <span>Sector E</span>
+                                </div>
+                                <span class="font-semibold">65% Risk</span>
+                            </div>
+                            <div class="flex justify-between items-center p-3 bg-green-50 rounded-lg">
+                                <div class="flex items-center">
+                                    <div class="risk-low rounded-full w-3 h-3 mr-3"></div>
+                                    <span>Sector A</span>
+                                </div>
+                                <span class="font-semibold">32% Risk</span>
+                            </div>
+                            <div class="flex justify-between items-center p-3 bg-green-50 rounded-lg">
+                                <div class="flex items-center">
+                                    <div class="risk-low rounded-full w-3 h-3 mr-3"></div>
+                                    <span>Sector D</span>
+                                </div>
+                                <span class="font-semibold">23% Risk</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Forecast & Analytics Page -->
+        <div class="page" id="forecast">
+            <div class="container mx-auto px-4 py-6">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-6">Forecast & Analytics</h2>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                    <div class="card p-5">
+                        <h3 class="text-lg font-semibold mb-4">Risk Forecast Timeline</h3>
+                        <div class="chart-container">
+                            <canvas id="forecastChart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <div class="card p-5">
+                        <h3 class="text-lg font-semibold mb-4">Environmental Factors</h3>
+                        <div class="chart-container">
+                            <canvas id="environmentChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card p-5 mb-6">
+                    <h3 class="text-lg font-semibold mb-4">Historical Rockfall Events</h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead>
+                                <tr>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Magnitude</th>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Predicted</th>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actual</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">2023-10-15</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Sector B, Slope 4</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Medium</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-green-600">Yes (72%)</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Yes</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">2023-09-28</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Sector C, Slope 2</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Small</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-green-600">Yes (65%)</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Yes</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">2023-08-12</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Sector E, Slope 1</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Large</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-red-600">No (32%)</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Yes</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">2023-07-05</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Sector A, Slope 3</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Small</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-green-600">Yes (58%)</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Yes</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <div class="card p-5">
+                    <h3 class="text-lg font-semibold mb-4">Model Performance Metrics</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="bg-blue-50 p-4 rounded-lg text-center">
+                            <p class="text-2xl font-bold text-blue-700">92.3%</p>
+                            <p class="text-sm">Accuracy</p>
+                        </div>
+                        <div class="bg-green-50 p-4 rounded-lg text-center">
+                            <p class="text-2xl font-bold text-green-700">89.7%</p>
+                            <p class="text-sm">Precision</p>
+                        </div>
+                        <div class="bg-yellow-50 p-4 rounded-lg text-center">
+                            <p class="text-2xl font-bold text-yellow-700">94.1%</p>
+                            <p class="text-sm">Recall</p>
+                        </div>
+                        <div class="bg-purple-50 p-4 rounded-lg text-center">
+                            <p class="text-2xl font-bold text-purple-700">91.8%</p>
+                            <p class="text-sm">F1 Score</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alerts & Actions Page -->
+        <div class="page" id="alerts">
+            <div class="container mx-auto px-4 py-6">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-6">Alerts & Action Plans</h2>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+                    <div class="lg:col-span-2">
+                        <div class="card p-5">
+                            <h3 class="text-lg font-semibold mb-4">Active Alerts</h3>
+                            <div class="space-y-4">
+                                <div class="p-4 bg-red-50 rounded-lg border-l-4 border-red-500">
+                                    <div class="flex justify-between items-start">
+                                        <div>
+                                            <div class="flex items-center mb-2">
+                                                <span class="risk-high rounded-full w-3 h-3 mr-2"></span>
+                                                <span class="font-semibold">HIGH RISK: Sector B</span>
+                                            </div>
+                                            <p class="text-sm text-gray-600 mb-2">78% probability of rockfall in the next 24 hours</p>
+                                            <p class="text-xs text-gray-500">Triggered: Today at 10:45 AM</p>
+                                        </div>
+                                        <div class="flex space-x-2">
+                                            <button class="text-[var(--primary)] text-sm font-semibold">Acknowledge</button>
+                                            <button class="text-red-600 text-sm font-semibold">Dismiss</button>
+                                        </div>
+                                    </div>
+                                    <div class="mt-3 pt-3 border-t border-red-200">
+                                        <p class="text-sm font-semibold">Recommended Actions:</p>
+                                        <ul class="text-sm list-disc list-inside mt-1">
+                                            <li>Immediately evacuate personnel from Sector B</li>
+                                            <li>Redirect equipment to safe zones</li>
+                                            <li>Increase monitoring frequency to every 15 minutes</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                
+                                <div class="p-4 bg-yellow-50 rounded-lg border-l-4 border-yellow-500">
+                                    <div class="flex justify-between items-start">
+                                        <div>
+                                            <div class="flex items-center mb-2">
+                                                <span class="risk-medium rounded-full w-3 h-3 mr-2"></span>
+                                                <span class="font-semibold">MEDIUM RISK: Sector E</span>
+                                            </div>
+                                            <p class="text-sm text-gray-600 mb-2">65% probability of rockfall in the next 48 hours</p>
+                                            <p class="text-xs text-gray-500">Triggered: Today at 09:20 AM</p>
+                                        </div>
+                                        <div class="flex space-x-2">
+                                            <button class="text-[var(--primary)] text-sm font-semibold">Acknowledge</button>
+                                            <button class="text-red-600 text-sm font-semibold">Dismiss</button>
+                                        </div>
+                                    </div>
+                                    <div class="mt-3 pt-3 border-t border-yellow-200">
+                                        <p class="text-sm font-semibold">Recommended Actions:</p>
+                                        <ul class="text-sm list-disc list-inside mt-1">
+                                            <li>Restrict access to Sector E</li>
+                                            <li>Install additional monitoring sensors</li>
+                                            <li>Schedule slope reinforcement work</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                
+                                <div class="p-4 bg-green-50 rounded-lg border-l-4 border-green-500">
+                                    <div class="flex justify-between items-start">
+                                        <div>
+                                            <div class="flex items-center mb-2">
+                                                <span class="risk-low rounded-full w-3 h-3 mr-2"></span>
+                                                <span class="font-semibold">LOW RISK: Sector A</span>
+                                            </div>
+                                            <p class="text-sm text-gray-600 mb-2">32% probability of rockfall in the next 72 hours</p>
+                                            <p class="text-xs text-gray-500">Triggered: Yesterday at 02:15 PM</p>
+                                        </div>
+                                        <div class="flex space-x-2">
+                                            <button class="text-[var(--primary)] text-sm font-semibold">Acknowledge</button>
+                                            <button class="text-red-600 text-sm font-semibold">Dismiss</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <div class="card p-5 mb-6">
+                            <h3 class="text-lg font-semibold mb-4">Alert Statistics</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm">High Priority</span>
+                                        <span class="text-sm">3</span>
+                                    </div>
+                                    <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                        <div class="bg-red-500 h-2.5 rounded-full" style="width: 30%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm">Medium Priority</span>
+                                        <span class="text-sm">5</span>
+                                    </div>
+                                    <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                        <div class="bg-yellow-500 h-2.5 rounded-full" style="width: 50%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <span class="text-sm">Low Priority</span>
+                                        <span class="text-sm">12</span>
+                                    </div>
+                                    <div class="w-full bg-gray-200 rounded-full h-2.5">
+                                        <div class="bg-green-500 h-2.5 rounded-full" style="width: 70%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="card p-5">
+                            <h3 class="text-lg font-semibold mb-4">Send Alert</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Alert Type</label>
+                                    <select class="w-full prediction-input">
+                                        <option>High Risk - Immediate Action</option>
+                                        <option>Medium Risk - Preventive Action</option>
+                                        <option>Low Risk - Monitoring</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Affected Zones</label>
+                                    <select class="w-full prediction-input" multiple>
+                                        <option>Sector A</option>
+                                        <option>Sector B</option>
+                                        <option>Sector C</option>
+                                        <option>Sector D</option>
+                                        <option>Sector E</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">Message</label>
+                                    <textarea class="w-full prediction-input" rows="3" placeholder="Enter alert message..."></textarea>
+                                </div>
+                                <button class="w-full bg-[var(--primary)] hover:bg-[#1e3c47] text-white py-2 rounded-md font-semibold">
+                                    Send Alert
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card p-5">
+                    <h3 class="text-lg font-semibold mb-4">Alert History</h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead>
+                                <tr>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Time</th>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Message</th>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">10:45 AM</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm"><span class="risk-indicator risk-high"></span> High</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Sector B, Slope 4</td>
+                                    <td class="px-6 py-4 text-sm">High risk of rockfall detected</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm"><span class="px-2 py-1 bg-red-100 text-red-800 rounded-full text-xs">Active</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">09:20 AM</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm"><span class="risk-indicator risk-medium"></span> Medium</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Sector E, Slope 2</td>
+                                    <td class="px-6 py-4 text-sm">Moderate risk increase detected</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm"><span class="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs">Active</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Yesterday</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm"><span class="risk-indicator risk-low"></span> Low</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Sector C, Slope 1</td>
+                                    <td class="px-6 py-4 text-sm">Low risk alert</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm"><span class="px-2 py-1 bg-green-100 text-green-800 rounded-full text-xs">Resolved</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Prediction Engine Page -->
+        <div class="page" id="prediction-engine">
+            <div class="container mx-auto px-4 py-6">
+                <h2 class="text-2xl font-semibold text-gray-800 mb-6">Rockfall Prediction Engine</h2>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Model Visualization -->
+                    <div class="lg:col-span-2">
+                        <div class="card p-5 mb-6">
+                            <h3 class="text-lg font-semibold mb-4">AI Model Architecture</h3>
+                            <div class="ml-visualization mb-4" id="neuralNetwork">
+                                <!-- Neural network visualization will be rendered here -->
+                            </div>
+                            <div class="text-sm text-gray-600 grid grid-cols-2 gap-4">
+                                <div>
+                                    <p class="font-semibold">Input Parameters:</p>
+                                    <ul class="list-disc list-inside mt-2">
+                                        <li>Slope Angle & Geometry</li>
+                                        <li>Displacement Patterns</li>
+                                        <li>Rainfall Intensity</li>
+                                        <li>Vibration Frequency</li>
+                                        <li>Rock Type & Structure</li>
+                                    </ul>
+                                </div>
+                                <div>
+                                    <p class="font-semibold">Model Details:</p>
+                                    <ul class="list-disc list-inside mt-2">
+                                        <li>CNN for Image Analysis</li>
+                                        <li>LSTM for Time Series</li>
+                                        <li>Random Forest Classifier</li>
+                                        <li>Accuracy: 92.3%</li>
+                                        <li>Precision: 89.7%</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Prediction Interface -->
+                    <div class="bg-gray-50 p-5 rounded-lg">
+                        <h3 class="text-lg font-semibold mb-4">Run Prediction</h3>
+                        
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Upload Slope Image</label>
+                            <div class="upload-area" id="uploadArea">
+                                <i class="fas fa-cloud-upload-alt text-3xl text-gray-400 mb-2"></i>
+                                <p class="text-sm text-gray-500">Drag & drop or click to upload</p>
+                                <input type="file" id="imageUpload" accept="image/*" class="hidden">
+                                <img id="imagePreview" class="image-preview hidden">
+                            </div>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Slope Angle (°)</label>
+                            <input type="number" class="prediction-input w-full" id="slopeAngle" value="45" min="0" max="90">
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Recent Rainfall (mm)</label>
+                            <input type="number" class="prediction-input w-full" id="rainfall" value="35" min="0">
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">Displacement Rate (mm/day)</label>
+                            <input type="number" class="prediction-input w-full" id="displacement" value="12.5" min="0" step="0.1">
+                        </div>
+                        
+                        <button id="predictButton" class="w-full bg-[var(--primary)] hover:bg-[#1e3c47] text-white py-3 rounded-md font-semibold transition-colors">
+                            <i class="fas fa-brain mr-2"></i> Analyze Rockfall Risk
+                        </button>
+                        
+                        <div id="predictionResult" class="mt-6 p-4 bg-white rounded-md hidden">
+                            <h4 class="font-semibold text-lg text-[var(--primary)] mb-3">Prediction Result</h4>
+                            <div class="flex items-center mb-3">
+                                <span class="text-2xl font-bold mr-2" id="probabilityValue">0%</span>
+                                <span class="text-sm" id="riskLevel">Risk Level</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-2.5 mb-3">
+                                <div id="probabilityBar" class="h-2.5 rounded-full" style="width: 0%"></div>
+                            </div>
+                            <p class="text-sm font-semibold mb-2">Key Factors:</p>
+                            <ul class="text-sm list-disc list-inside mb-3" id="keyFactors">
+                                <li>No analysis performed yet</li>
+                            </ul>
+                            <p class="text-sm font-semibold">Recommendation:</p>
+                            <p class="text-sm" id="recommendation">Submit data for analysis</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card p-5 mt-6">
+                    <h3 class="text-lg font-semibold mb-4">Prediction History</h3>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead>
+                                <tr>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Predicted Risk</th>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actual Outcome</th>
+                                    <th class="px-6 py-3 bg-gray-50 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Accuracy</th>
+                                </tr>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-gray-200">
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">2023-10-15</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Sector B, Slope 4</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">78%</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Rockfall occurred</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm text-green-600">Accurate</td>
+                                </tr>
+                                <tr>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">2023-09-28</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">Sector C, Slope 2</td>
+                                    <td class="px-6 py-4 whitespace-nowrap text-sm">65%</td>
+                                    <td class="px-6 py-4 whitespace-nowrap tex

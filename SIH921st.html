@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MannSathi - Student Mental Health Support</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#5B6BF0',
+                        secondary: '#4E5AC6',
+                        accent: '#8B5FBF',
+                        light: '#F8FAFC',
+                        dark: '#1E293B',
+                        success: '#4CC9A8',
+                        warning: '#F47280',
+                        info: '#4895EF',
+                        calm: '#93C5FD',
+                        serene: '#C7D2FE',
+                        neutral: {
+                            100: '#F3F4F6',
+                            200: '#E5E7EB',
+                            300: '#D1D5DB'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Open+Dyslexic:wght@400;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #F8FAFC 0%, #E2E8F0 100%);
+        }
+        
+        .dyslexia-mode {
+            font-family: 'Open Dyslexic', sans-serif;
+            letter-spacing: 0.5px;
+            line-height: 1.6;
+        }
+        
+        .dashboard-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        
+        .chat-bubble {
+            border-radius: 20px;
+            padding: 12px 20px;
+            margin: 5px;
+            max-width: 70%;
+        }
+        
+        .user-message {
+            background-color: #5B6BF0;
+            color: white;
+            margin-left: auto;
+            border-bottom-right-radius: 5px;
+        }
+        
+        .bot-message {
+            background-color: #E2E8F0;
+            color: #1E293B;
+            margin-right: auto;
+            border-bottom-left-radius: 5px;
+        }
+        
+        .risk-low { background-color: #D1FAE5; color: #065F46; }
+        .risk-medium { background-color: #FEF3C7; color: #92400E; }
+        .risk-high { background-color: #FEE2E2; color: #B91C1C; }
+        
+        /* Scrollable dashboard sections */
+        .scrollable-container {
+            overflow-x: auto;
+            white-space: nowrap;
+            padding: 15px 0;
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        
+        .scrollable-container::-webkit-scrollbar {
+            display: none;
+        }
+        
+        .scrollable-item {
+            display: inline-block;
+            width: 300px;
+            margin-right: 16px;
+            white-space: normal;
+            vertical-align: top;
+        }
+        
+        /* Dashboard switching */
+        .dashboard {
+            display: none;
+        }
+        
+        .dashboard.active {
+            display: block;
+        }
+        
+        /* Tab styling */
+        .tab {
+            padding: 12px 24px;
+            cursor: pointer;
+            border-radius: 8px 8px 0 0;
+            background: #E2E8F0;
+            margin-right: 4px;
+            transition: all 0.3s ease;
+        }
+        
+        .tab.active {
+            background: #5B6BF0;
+            color: white;
+        }
+        
+        /* Calm background for music section */
+        .calm-bg {
+            background: linear-gradient(135deg, #C7D2FE 0%, #93C5FD 100%);
+        }
+        
+        /* Badge styling */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background-color: #5B6BF0;
+            color: white;
+            font-weight: bold;
+            margin-right: 8px;
+        }
+        
+        /* Streak animation */
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .streak-animation {
+            animation: pulse 2s infinite;
+        }
+        
+        /* Mood tracker styling */
+        .mood-option {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        
+        .mood-option:hover {
+            transform: scale(1.1);
+        }
+        
+        /* Audio player styling */
+        .audio-player {
+            width: 100%;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.7);
+            border-radius: 20px;
+            overflow: hidden;
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-primary text-white p-4 shadow-md">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center">
+                <i class="fas fa-brain text-2xl mr-2"></i>
+                <h1 class="text-xl font-bold">MannSathi</h1>
+            </div>
+            <div class="hidden md:flex space-x-6">
+                <a href="#" class="hover:underline">Home</a>
+                <a href="#" class="hover:underline">Resources</a>
+                <a href="#" class="hover:underline">Forum</a>
+                <a href="#" class="hover:underline">Appointments</a>
+                <a href="#" class="hover:underline" onclick="toggleDyslexiaMode()">
+                    <i class="fas fa-font"></i> Accessibility
+                </a>
+                <a href="#" class="hover:underline" onclick="toggleOfflineMode()">
+                    <i class="fas fa-wifi"></i> Offline Mode
+                </a>
+            </div>
+            <div class="flex items-center">
+                <button class="bg-secondary py-2 px-4 rounded-lg hover:bg-opacity-90">Logout</button>
+                <button class="md:hidden ml-4">
+                    <i class="fas fa-bars text-xl"></i>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Dashboard Selection Tabs -->
+    <div class="container mx-auto px-4 pt-6">
+        <div class="flex overflow-x-auto scrollable-container">
+            <div class="tab active" onclick="switchDashboard('student', event)">Student Dashboard</div>
+<div class="tab" onclick="switchDashboard('counselor', event)">Counselor Dashboard</div>
+<div class="tab" onclick="switchDashboard('admin', event)">Admin Dashboard</div>
+        </div>
+    </div>
+
+    <div class="container mx-auto px-4 py-8">
+        <!-- Student Dashboard -->
+        <div id="student-dashboard" class="dashboard active">
+            <!-- Hero Section -->
+            <div class="bg-gradient-to-r from-primary to-secondary text-white rounded-xl p-8 mb-12 shadow-lg">
+                <div class="max-w-3xl">
+                    <h2 class="text-3xl md:text-4xl font-bold mb-4">Your Mental Wellness Journey Starts Here</h2>
+                    <p class="text-lg mb-6">A safe, confidential space for students to access mental health resources, support, and professional help.</p>
+                    <div class="flex flex-wrap gap-4">
+                        <button class="bg-white text-primary font-semibold py-3 px-6 rounded-lg hover:bg-opacity-90">
+                            Take Assessment
+                        </button>
+                        <button class="bg-accent text-white font-semibold py-3 px-6 rounded-lg hover:bg-opacity-90">
+                            Book Appointment
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Gamification Section -->
+            <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+                <h2 class="text-2xl font-bold mb-6 text-dark">Your Wellness Journey</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-serene rounded-lg p-6 text-center">
+                        <div class="streak-animation inline-flex items-center justify-center w-16 h-16 bg-primary rounded-full text-white text-2xl font-bold mb-4">
+                            7
+                        </div>
+                        <h3 class="text-lg font-semibold mb-2">Day Streak</h3>
+                        <p class="text-gray-600">Keep logging your mood to maintain your streak!</p>
+                    </div>
+                    
+                    <div class="bg-neutral-100 rounded-lg p-6">
+                        <h3 class="text-lg font-semibold mb-4">Your Badges</h3>
+                        <div class="flex justify-center space-x-4">
+                            <div class="text-center">
+                                <div class="badge bg-success text-xl mx-auto">5</div>
+                                <p class="text-sm mt-2">Meditation Sessions</p>
+                            </div>
+                            <div class="text-center">
+                                <div class="badge bg-warning text-xl mx-auto">3</div>
+                                <p class="text-sm mt-2">Journal Entries</p>
+                            </div>
+                            <div class="text-center">
+                                <div class="badge bg-info text-xl mx-auto">7</div>
+                                <p class="text-sm mt-2">Mood Logs</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-neutral-100 rounded-lg p-6">
+                        <h3 class="text-lg font-semibold mb-4">Daily Goals</h3>
+                        <div class="space-y-3">
+                            <div class="flex items-center">
+                                <input type="checkbox" class="mr-3 h-5 w-5 text-primary">
+                                <span>5-minute meditation</span>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" class="mr-3 h-5 w-5 text-primary" checked>
+                                <span class="line-through">Log your mood</span>
+                            </div>
+                            <div class="flex items-center">
+                                <input type="checkbox" class="mr-3 h-5 w-5 text-primary">
+                                <span>Drink 8 glasses of water</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mood Tracker -->
+            <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+                <h2 class="text-2xl font-bold mb-6 text-dark">How are you feeling today?</h2>
+                <div class="flex justify-between mb-6">
+                    <div class="mood-option text-center" onclick="logMood('awful')">
+                        <div class="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                            <i class="fas fa-frown-open text-red-500 text-2xl"></i>
+                        </div>
+                        <span class="text-sm">Awful</span>
+                    </div>
+                    <div class="mood-option text-center" onclick="logMood('sad')">
+                        <div class="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                            <i class="fas fa-frown text-orange-500 text-2xl"></i>
+                        </div>
+                        <span class="text-sm">Sad</span>
+                    </div>
+                    <div class="mood-option text-center" onclick="logMood('neutral')">
+                        <div class="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                            <i class="fas fa-meh text-yellow-500 text-2xl"></i>
+                        </div>
+                        <span class="text-sm">Neutral</span>
+                    </div>
+                    <div class="mood-option text-center" onclick="logMood('good')">
+                        <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                            <i class="fas fa-smile text-blue-500 text-2xl"></i>
+                        </div>
+                        <span class="text-sm">Good</span>
+                    </div>
+                    <div class="mood-option text-center" onclick="logMood('excellent')">
+                        <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-2">
+                            <i class="fas fa-laugh text-green-500 text-2xl"></i>
+                        </div>
+                        <span class="text-sm">Excellent</span>
+                    </div>
+                </div>
+                <div class="bg-gray-100 p-4 rounded-lg">
+                    <h3 class="font-semibold mb-2">Your Mood History</h3>
+                    <div class="h-8 flex items-end space-x-px">
+                        <div class="w-4 bg-red-500" style="height: 20%;"></div>
+                        <div class="w-4 bg-orange-500" style="height: 40%;"></div>
+                        <div class="w-4 bg-yellow-500" style="height: 60%;"></div>
+                        <div class="w-4 bg-blue-500" style="height: 80%;"></div>
+                        <div class="w-4 bg-green-500" style="height: 100%;"></div>
+                        <div class="w-4 bg-blue-500" style="height: 70%;"></div>
+                        <div class="w-4 bg-green-500" style="height: 90%;"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Calm Music & Videos -->
+            <div class="calm-bg rounded-xl shadow-md p-6 mb-8">
+                <h2 class="text-2xl font-bold mb-6 text-dark">Relaxation Resources</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="text-lg font-semibold mb-4">Calming Sounds</h3>
+                        <div class="space-y-4">
+                            <div class="bg-white bg-opacity-50 p-4 rounded-lg flex items-center justify-between">
+                                <div>
+                                    <i class="fas fa-water text-blue-500 mr-3"></i>
+                                    <span>Rain Sounds</span>
+                                </div>
+                                <button class="bg-primary text-white p-2 rounded-full" onclick="playAudio('rain')">
+                                    <i class="fas fa-play"></i>
+                                </button>
+                            </div>
+                            <div class="bg-white bg-opacity-50 p-4 rounded-lg flex items-center justify-between">
+                                <div>
+                                    <i class="fas fa-wind text-blue-300 mr-3"></i>
+                                    <span>Nature Sounds</span>
+                                </div>
+                                <button class="bg-primary text-white p-2 rounded-full" onclick="playAudio('nature')">
+                                    <i class="fas fa-play"></i>
+                                </button>
+                            </div>
+                            <div class="bg-white bg-opacity-50 p-4 rounded-lg flex items-center justify-between">
+                                <div>
+                                    <i class="fas fa-music text-purple-500 mr-3"></i>
+                                    <span>Meditation Music</span>
+                                </div>
+                                <button class="bg-primary text-white p-2 rounded-full" onclick="playAudio('meditation')">
+                                    <i class="fas fa-play"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="mt-4 bg-white bg-opacity-50 p-4 rounded-lg hidden" id="audio-player">
+                            <audio id="audio-element" controls class="audio-player"></audio>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold mb-4">Guided Meditation</h3>
+                        <div class="bg-black bg-opacity-20 rounded-lg overflow-hidden">
+                            <div class="relative pt-[56.25%]">
+                                <div class="absolute inset-0 flex items-center justify-center">
+                                    <button class="bg-primary text-white p-4 rounded-full" onclick="playVideo()">
+                                        <i class="fas fa-play text-xl"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="p-4">
+                                <h4 class="font-semibold">5-Minute Breathing Exercise</h4>
+                                <p class="text-sm text-gray-700">Reduce anxiety with this quick exercise</p>
+                                <button class="mt-2 text-primary text-sm flex items-center">
+                                    <i class="fas fa-download mr-1"></i> Download for offline use
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Cards -->
+            <h2 class="text-2xl font-bold mb-6 text-dark">Your Mental Wellness Dashboard</h2>
+            <div class="scrollable-container">
+                <div class="scrollable-item">
+                    <div class="bg-white rounded-xl shadow-md p-6 dashboard-card transition-all duration-300 h-full">
+                        <div class="flex items-center mb-4">
+                            <div class="bg-primary bg-opacity-10 p-3 rounded-full mr-4">
+                                <i class="fas fa-clipboard-list text-primary text-xl"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold">Self-Assessment</h3>
+                        </div>
+                        <p class="text-gray-600 mb-4">Complete a quick assessment to understand your current mental wellness status.</p>
+                        <div class="bg-gray-100 rounded-lg p-3 mb-4">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-sm font-medium">Last Assessment: Oct 15, 2023</span>
+                                <span class="risk-low text-xs font-bold py-1 px-2 rounded-full">Low Risk</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-2">
+                                <div class="bg-success h-2 rounded-full" style="width: 30%"></div>
+                            </div>
+                        </div>
+                        <button class="w-full bg-primary text-white py-2 rounded-lg hover:bg-opacity-90">Take New Assessment</button>
+                    </div>
+                </div>
+                
+                <div class="scrollable-item">
+                    <div class="bg-white rounded-xl shadow-md p-6 dashboard-card transition-all duration-300 h-full">
+                        <div class="flex items-center mb-4">
+                            <div class="bg-info bg-opacity-10 p-3 rounded-full mr-4">
+                                <i class="fas fa-book-open text-info text-xl"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold">Resources</h3>
+                        </div>
+                        <p class="text-gray-600 mb-4">Access articles, videos, and exercises to support your mental health journey.</p>
+                        <div class="space-y-3 mb-4">
+                            <div class="flex items-center p-2 hover:bg-gray-50 rounded-lg">
+                                <i class="fas fa-play-circle text-warning mr-3"></i>
+                                <span>Guided Meditation for Anxiety</span>
+                            </div>
+                            <div class="flex items-center p-2 hover:bg-gray-50 rounded-lg">
+                                <i class="fas fa-file-alt text-success mr-3"></i>
+                                <span>Coping with Academic Stress</span>
+                            </div>
+                            <div class="flex items-center p-2 hover:bg-gray-50 rounded-lg">
+                                <i class="fas fa-headphones text-accent mr-3"></i>
+                                <span>Sleep Relaxation Sounds</span>
+                            </div>
+                        </div>
+                        <button class="w-full bg-gray-100 text-dark py-2 rounded-lg hover:bg-gray-200">View All Resources</button>
+                    </div>
+                </div>
+                
+                <div class="scrollable-item">
+                    <div class="bg-white rounded-xl shadow-md p-6 dashboard-card transition-all duration-300 h-full">
+                        <div class="flex items-center mb-4">
+                            <div class="bg-warning bg-opacity-10 p-3 rounded-full mr-4">
+                                <i class="fas fa-calendar-check text-warning text-xl"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold">Appointments</h3>
+                        </div>
+                        <p class="text-gray-600 mb-4">Schedule a confidential appointment with a certified counselor.</p>
+                        <div class="bg-blue-50 rounded-lg p-3 mb-4">
+                            <div class="flex items-center">
+                                <div class="bg-primary text-white p-2 rounded-full mr-3">
+                                    <i class="fas fa-clock"></i>
+                                </div>
+                                <div>
+                                    <p class="font-medium">Next Appointment</p>
+                                    <p class="text-sm">Dr. Sharma - Oct 25, 2023 at 3:00 PM</p>
+                                </div>
+                            </div>
+                        </div>
+                        <button class="w-full bg-primary text-white py-2 rounded-lg hover:bg-opacity-90">Book New Appointment</button>
+                        <div class="mt-3 text-center">
+                            <button class="text-sm text-primary">
+                                <i class="fas fa-sms"></i> Book via SMS (offline)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="scrollable-item">
+                    <div class="bg-white rounded-xl shadow-md p-6 dashboard-card transition-all duration-300 h-full">
+                        <div class="flex items-center mb-4">
+                            <div class="bg-success bg-opacity-10 p-3 rounded-full mr-4">
+                                <i class="fas fa-users text-success text-xl"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold">Peer Support</h3>
+                        </div>
+                        <p class="text-gray-600 mb-4">Connect with other students in a safe, moderated environment.</p>
+                        <div class="space-y-3 mb-4">
+                            <div class="flex items-center p-2 hover:bg-gray-50 rounded-lg">
+                                <i class="fas fa-comments text-info mr-3"></i>
+                                <span>Exam Stress Support Group</span>
+                            </div>
+                            <div class="flex items-center p-2 hover:bg-gray-50 rounded-lg">
+                                <i class="fas fa-comments text-accent mr-3"></i>
+                                <span>Mindfulness Practice Group</span>
+                            </div>
+                            <div class="flex items-center p-2 hover:bg-gray-50 rounded-lg">
+                                <i class="fas fa-comments text-warning mr-3"></i>
+                                <span>Graduation Anxiety Discussion</span>
+                            </div>
+                        </div>
+                        <button class="w-full bg-gray-100 text-dark py-2 rounded-lg hover:bg-gray-200">Join Discussion</button>
+                    </div>
+                </div>
+
+                <div class="scrollable-item">
+                    <div class="bg-white rounded-xl shadow-md p-6 dashboard-card transition-all duration-300 h-full">
+                        <div class="flex items-center mb-4">
+                            <div class="bg-accent bg-opacity-10 p-3 rounded-full mr-4">
+                                <i class="fas fa-watch text-accent text-xl"></i>
+                            </div>
+                            <h3 class="text-lg font-semibold">Wearable Integration</h3>
+                        </div>
+                        <p class="text-gray-600 mb-4">Connect your wearable device to track stress and sleep patterns.</p>
+                        <div class="bg-gray-100 rounded-lg p-3 mb-4">
+                            <div class="flex justify-between items-center mb-2">
+                                <span class="text-sm font-medium">Last Sync: Today</span>
+                                <span class="risk-low text-xs font-bold py-1 px-2 rounded-full">Connected</span>
+                            </div>
+                            <div class="flex justify-between text-sm">
+                                <span>Avg. Stress Level</span>
+                                <span class="font-medium">Moderate</span>
+                            </div>
+                            <div class="flex justify-between text-sm mt-1">
+                                <span>Sleep Quality</span>
+                                <span class="font-medium">Good</span>
+                            </div>
+                        </div>
+                        <button class="w-full bg-primary text-white py-2 rounded-lg hover:bg-opacity-90">Connect Device</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Chatbot Section -->
+            <div class="bg-white rounded-xl shadow-md p-6 my-12">
+                <div class="flex items-center justify-between mb-6">
+                    <h2 class="text-2xl font-bold text-dark">AI Mental Health Assistant</h2>
+                    <div class="flex items-center space-x-2">
+                        <div class="flex items-center">
+                            <span class="text-sm mr-2">Language:</span>
+                            <select class="border rounded-lg p-2 text-sm" id="language-select">
+                                <option>English</option>
+                                <option>Hindi</option>
+                                <option>Spanish</option>
+                                <option>French</option>
+                            </select>
+                        </div>
+                        <button class="bg-neutral-200 p-2 rounded-lg" onclick="toggleVoiceInput()">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                        <button class="bg-neutral-200 p-2 rounded-lg" onclick="downloadChatHistory()">
+                            <i class="fas fa-download"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="border rounded-lg p-4 mb-4 h-80 overflow-y-auto" id="chat-container">
+                    <div class="chat-bubble bot-message">
+                        Hi there! I'm here to provide support and resources. How are you feeling today?
+                    </div>
+                    <div class="chat-bubble user-message">
+                        I've been feeling really stressed about my exams lately.
+                    </div>
+                    <div class="chat-bubble bot-message">
+                        I'm sorry to hear that. Exam stress is very common. Would you like to try a quick breathing exercise or discuss some coping strategies?
+                    </div>
+                    <div class="chat-bubble user-message">
+                        Maybe some coping strategies?
+                    </div>
+                    <div class="chat-bubble bot-message">
+                        Great! Here are a few techniques that might help:<br>
+                        1. Break your study time into 25-min focused sessions with 5-min breaks<br>
+                        2. Practice positive self-talk instead of criticism<br>
+                        3. Ensure you're getting enough sleep and nutrition<br>
+                        Would you like more detailed information on any of these?
+                    </div>
+                </div>
+                <div class="flex">
+                    <input type="text" placeholder="Type your message here..." class="flex-grow border rounded-l-lg p-4 focus:outline-none focus:ring-2 focus:ring-primary">
+                    <button class="bg-primary text-white px-6 rounded-r-lg hover:bg-opacity-90">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Wellness Events -->
+            <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+                <h2 class="text-2xl font-bold mb-6 text-dark">Upcoming Wellness Events</h2>
+                <div class="scrollable-container">
+                    <div class="scrollable-item">
+                        <div class="bg-serene rounded-xl p-5 h-full">
+                            <div class="flex items-center mb-3">
+                                <div class="bg-primary text-white p-3 rounded-full mr-3">
+                                    <i class="fas fa-yoga"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-semibold">Yoga Session</h3>
+                                    <p class="text-sm">Tomorrow, 7:00 AM</p>
+                                </div>
+                            </div>
+                            <p class="text-sm mb-4">Join us for a relaxing morning yoga session at the campus garden.</p>
+                            <button class="bg-primary text-white py-2 px-4 rounded-lg text-sm">RSVP</button>
+                        </div>
+                    </div>
+                    <div class="scrollable-item">
+                        <div class="bg-calming-50 rounded-xl p-5 h-full">
+                            <div class="flex items-center mb-3">
+                                <div class="bg-warning text-white p-3 rounded-full mr-3">
+                                    <i class="fas fa-meditation"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-semibold">Meditation Workshop</h3>
+                                    <p class="text-sm">Oct 28, 4:00 PM</p>
+                                </div>
+                            </div>
+                            <p class="text-sm mb-4">Learn mindfulness techniques to manage academic stress.</p>
+                            <button class="bg-primary text-white py-2 px-4 rounded-lg text-sm">RSVP</button>
+                        </div>
+                    </div>
+                    <div class="scrollable-item">
+                        <div class="bg-success bg-opacity-20 rounded-xl p-5 h-full">
+                            <div class="flex items-center mb-3">
+                                <div class="bg-success text-white p-3 rounded-full mr-3">
+                                    <i class="fas fa-users"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-semibold">Support Group Meeting</h3>
+                                    <p class="text-sm">Nov 2, 6:00 PM</p>
+                                </div>
+                            </div>
+                            <p class="text-sm mb-4">Share experiences and coping strategies with peers.</p>
+                            <button class="bg-primary text-white py-2 px-4 rounded-lg text-sm">RSVP</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Emergency Contact Section -->
+            <div class="bg-warning bg-opacity-10 border border-warning rounded-xl p-6 my-12">
+                <div class="flex items-center mb-4">
+                    <i class="fas fa-exclamation-circle text-warning text-2xl mr-3"></i>
+                    <h2 class="text-xl font-bold">Immediate Support</h2>
+                </div>
+                <p class="mb-4">If you're in crisis or need immediate help, please contact these resources:</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                    <div class="bg-white p-4 rounded-lg shadow-sm">
+                        <h3 class="font-semibold mb-2">University Counseling</h3>
+                        <p class="text-gray-600">+91 XXX-XXXX-XXX</p>
+                        <p class="text-gray-600">Available 24/7</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg shadow-sm">
+                        <h3 class="font-semibold mb-2">Crisis Helpline</h3>
+                        <p class="text-gray-600">+91 XXX-XXXX-XXX</p>
+                        <p class="text-gray-600">Confidential and free</p>
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <h3 class="font-semibold mb-2">Emergency Protocol</h3>
+                    <p class="text-sm text-gray-600">In case of emergency, the system will notify your designated counselor and, with your consent, a family member.</p>
+                    <div class="mt-4 flex items-center">
+                        <input type="checkbox" id="emergency-consent" class="mr-2">
+                        <label for="emergency-consent" class="text-sm">I consent to emergency contact notification in crisis situations</label>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="font-semibold mb-2">Guardian Contact</h3>
+                    <div class="bg-white p-4 rounded-lg">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="font-medium">Parent/Guardian Contact</p>
+                                <p class="text-sm text-gray-600">Will be notified in high-risk situations</p>
+                            </div>
+                            <button class="bg-primary text-white py-1 px-3 rounded-lg text-sm">Edit</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Counselor Dashboard -->
+        <div id="counselor-dashboard" class="dashboard">
+            <h2 class="text-3xl font-bold mb-8 text-dark">Counselor Dashboard</h2>
+            
+            <!-- Stats Overview -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500">Upcoming Appointments</p>
+                            <p class="text-3xl font-bold mt-2">12</p>
+                        </div>
+                        <div class="bg-primary bg-opacity-10 p-3 rounded-full">
+                            <i class="fas fa-calendar text-primary text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500">Pending Requests</p>
+                            <p class="text-3xl font-bold mt-2">7</p>
+                        </div>
+                        <div class="bg-warning bg-opacity-10 p-3 rounded-full">
+                            <i class="fas fa-clock text-warning text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500">High Priority Cases</p>
+                            <p class="text-3xl font-bold mt-2">3</p>
+                        </div>
+                        <div class="bg-warning bg-opacity-10 p-3 rounded-full">
+                            <i class="fas fa-exclamation-triangle text-warning text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500">Students Helped This Month</p>
+                            <p class="text-3xl font-bold mt-2">42</p>
+                        </div>
+                        <div class="bg-success bg-opacity-10 p-3 rounded-full">
+                            <i class="fas fa-user-graduate text-success text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Upcoming Appointments -->
+            <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+                <h3 class="text-xl font-bold mb-4">Today's Appointments</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full">
+                        <thead>
+                            <tr class="text-left border-b">
+                                <th class="pb-3">Time</th>
+                                <th class="pb-3">Student</th>
+                                <th class="pb-3">Concern</th>
+                                <th class="pb-3">Risk Level</th>
+                                <th class="pb-3">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="border-b">
+                                <td class="py-3">10:00 AM</td>
+                                <td class="py-3">Rahul K. (CSE 3rd Year)</td>
+                                <td class="py-3">Academic Stress</td>
+                                <td class="py-3"><span class="risk-medium px-2 py-1 rounded-full text-xs">Medium</span></td>
+                                <td class="py-3">
+                                    <button class="bg-primary text-white px-3 py-1 rounded-lg text-sm">View Details</button>
+                                </td>
+                            </tr>
+                            <tr class="border-b">
+                                <td class="py-3">11:30 AM</td>
+                                <td class="py-3">Priya M. (ECE 2nd Year)</td>
+                                <td class="py-3">Anxiety</td>
+                                <td class="py-3"><span class="risk-high px-2 py-1 rounded-full text-xs">High</span></td>
+                                <td class="py-3">
+                                    <button class="bg-primary text-white px-3 py-1 rounded-lg text-sm">View Details</button>
+                                </td>
+                            </tr>
+                            <tr class="border-b">
+                                <td class="py-3">2:00 PM</td>
+                                <td class="py-3">Amit S. (ME 4th Year)</td>
+                                <td class="py-3">Career Anxiety</td>
+                                <td class="py-3"><span class="risk-low px-2 py-1 rounded-full text-xs">Low</span></td>
+                                <td class="py-3">
+                                    <button class="bg-primary text-white px-3 py-1 rounded-lg text-sm">View Details</button>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td class="py-3">3:30 PM</td>
+                                <td class="py-3">Neha R. (CSE 1st Year)</td>
+                                <td class="py-3">Homesickness</td>
+                                <td class="py-3"><span class="risk-medium px-2 py-1 rounded-full text-xs">Medium</span></td>
+                                <td class="py-3">
+                                    <button class="bg-primary text-white px-3 py-1 rounded-lg text-sm">View Details</button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- High Priority Cases -->
+            <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+                <h3 class="text-xl font-bold mb-4">High Priority Cases</h3>
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between p-4 border rounded-lg risk-high">
+                        <div>
+                            <h4 class="font-semibold">Sanjay P. (Physics 2nd Year)</h4>
+                            <p class="text-sm">Severe depression, has missed 2 weeks of classes</p>
+                        </div>
+                        <button class="bg-warning text-white px-3 py-1 rounded-lg text-sm">Intervene Now</button>
+                    </div>
+                    <div class="flex items-center justify-between p-4 border rounded-lg risk-high">
+                        <div>
+                            <h4 class="font-semibold">Anjali T. (Chemistry 3rd Year)</h4>
+                            <p class="text-sm">Expressed suicidal thoughts in screening</p>
+                        </div>
+                        <button class="bg-warning text-white px-3 py-1 rounded-lg text-sm">Intervene Now</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Resources Management -->
+            <div class="bg-white rounded-xl shadow-md p-6">
+                <h3 class="text-xl font-bold mb-4">Resource Management</h3>
+                <div class="flex space-x-4 mb-4">
+                    <button class="bg-primary text-white px-4 py-2 rounded-lg">Add New Resource</button>
+                    <button class="bg-gray-200 text-dark px-4 py-2 rounded-lg">View All Resources</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="border rounded-lg p-4">
+                        <h4 class="font-semibold">Meditation Guides</h4>
+                        <p class="text-sm text-gray-600">12 resources</p>
+                        <div class="mt-2">
+                            <span class="bg-gray-200 text-xs px-2 py-1 rounded">Updated 2 days ago</span>
+                        </div>
+                    </div>
+                    <div class="border rounded-lg p-4">
+                        <h4 class="font-semibold">Exam Stress</h4>
+                        <p class="text-sm text-gray-600">8 resources</p>
+                        <div class="mt-2">
+                            <span class="bg-gray-200 text-xs px-2 py-1 rounded">Updated 1 week ago</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Dashboard -->
+        <div id="admin-dashboard" class="dashboard">
+            <h2 class="text-3xl font-bold mb-8 text-dark">Admin Dashboard</h2>
+            
+            <!-- Stats Overview -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500">Total Students</p>
+                            <p class="text-3xl font-bold mt-2">2,458</p>
+                        </div>
+                        <div class="bg-primary bg-opacity-10 p-3 rounded-full">
+                            <i class="fas fa-users text-primary text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500">Active Users (30 days)</p>
+                            <p class="text-3xl font-bold mt-2">874</p>
+                        </div>
+                        <div class="bg-success bg-opacity-10 p-3 rounded-full">
+                            <i class="fas fa-chart-line text-success text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500">At-Risk Students</p>
+                            <p class="text-3xl font-bold mt-2">127</p>
+                        </div>
+                        <div class="bg-warning bg-opacity-10 p-3 rounded-full">
+                            <i class="fas fa-exclamation-triangle text-warning text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white p-6 rounded-xl shadow-md">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-gray-500">Appointments This Month</p>
+                            <p class="text-3xl font-bold mt-2">216</p>
+                        </div>
+                        <div class="bg-info bg-opacity-10 p-3 rounded-full">
+                            <i class="fas fa-calendar-check text-info text-xl"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Mental Health Trends -->
+            <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+                <h3 class="text-xl font-bold mb-4">Mental Health Trends</h3>
+                <div class="flex items-center mb-4">
+                    <div class="mr-4">
+                        <select class="border rounded-lg p-2">
+                            <option>Last 30 Days</option>
+                            <option>Last 90 Days</option>
+                            <option>Last 6 Months</option>
+                        </select>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button class="bg-gray-200 px-3 py-1 rounded-lg text-sm">By Department</button>
+                        <button class="bg-gray-200 px-3 py-1 rounded-lg text-sm">By Year</button>
+                        <button class="bg-primary text-white px-3 py-1 rounded-lg text-sm">By Risk Level</button>
+                    </div>
+                </div>
+                
+                <div class="h-64 bg-gray-100 rounded-lg flex items-center justify-center">
+                    <p class="text-gray-500">Visualization of mental health trends would appear here</p>
+                </div>
+                
+                <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="p-4 border rounded-lg">
+                        <h4 class="font-semibold mb-2">Computer Science</h4>
+                        <div class="flex items-center">
+                            <div class="w-full bg-gray-200 rounded-full h-2 mr-2">
+                                <div class="bg-warning h-2 rounded-full" style="width: 42%"></div>
+                            </div>
+                            <span class="text-sm">42% at risk</span>
+                        </div>
+                    </div>
+                    <div class="p-4 border rounded-lg">
+                        <h4 class="font-semibold mb-2">Electrical Engineering</h4>
+                        <div class="flex items-center">
+                            <div class="w-full bg-gray-200 rounded-full h-2 mr-2">
+                                <div class="bg-warning h-2 rounded-full" style="width: 38%"></div>
+                            </div>
+                            <span class="text-sm">38% at risk</span>
+                        </div>
+                    </div>
+                    <div class="p-4 border rounded-lg">
+                        <h4 class="font-semibold mb-2">Mechanical Engineering</h4>
+                        <div class="flex items-center">
+                            <div class="w-full bg-gray-200 rounded-full h-2 mr-2">
+                                <div class="bg-warning h-2 rounded-full" style="width: 29%"></div>
+                            </div>
+                            <span class="text-sm">29% at risk</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Resource Utilization -->
+            <div class="bg-white rounded-xl shadow-md p-6 mb-8">
+                <h3 class="text-xl font-bold mb-4">Resource Utilization</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h4 class="font-semibold mb-3">Most Accessed Resources</h4>
+                        <div class="space-y-3">
+                            <div class="flex justify-between items-center">
+                                <span>Exam Stress Management Guide</span>
+                                <span class="font-semibold">328 views</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span>Sleep Meditation Audio</span>
+                                <span class="font-semibold">291 views</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span>Anxiety Coping Strategies</span>
+                                <span class="font-semibold">267 views</span>
+                            </div>
+                            <div class="flex justify-between items-center">
+                                <span>Time Management Techniques</span>
+                                <span class="font-semibold">203 views</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold mb-3">Resource Effectiveness</h4>
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span>Meditation Resources</span>
+                                    <span>78% helpful</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div class="bg-success h-2 rounded-full" style="width: 78%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span>Academic Stress Resources</span>
+                                    <span>65% helpful</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div class="bg-success h-2 rounded-full" style="width: 65%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span>Sleep Resources</span>
+                                    <span>72% helpful</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div class="bg-success h-2 rounded-full" style="width: 72%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- System Overview -->
+            <div class="bg-white rounded-xl shadow-md p-6">
+                <h3 class="text-xl font-bold mb-4">System Overview</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h4 class="font-semibold mb-3">Platform Usage</h4>
+                        <div class="space-y-3">
+                            <div class="flex justify-between">
+                                <span>Daily Active Users</span>
+                                <span class="font-semibold">243</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Weekly Active Users</span>
+                                <span class="font-semibold">874</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Screening Tests Taken</span>
+                                <span class="font-semibold">1,327</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Appointments Booked</span>
+                                <span class="font-semibold">428</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold mb-3">System Health</h4>
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span>Server Uptime</span>
+                                    <span>99.95%</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div class="bg-success h-2 rounded-full" style="width: 99.95%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span>Response Time</span>
+                                    <span>128ms</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div class="bg-success h-2 rounded-full" style="width: 90%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span>Error Rate</span>
+                                    <span>0.02%</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div class="bg-success h-2 rounded-full" style="width: 98%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-white py-12 mt-12">
+        <div class="container mx-auto px-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">MannSathi</h3>
+                    <p class="text-gray-400">Providing mental health support to students in higher education.</p>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">Quick Links</h3>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-400 hover:text-white">Home</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Resources</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Appointments</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Forum</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">Support</h3>
+                    <ul class="space-y-2">
+                        <li><a href="#" class="text-gray-400 hover:text-white">Help Center</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Privacy Policy</a></li>
+                        <li><a href="#" class="text-gray-400 hover:text-white">Terms of Service</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h3 class="text-lg font-semibold mb-4">Contact Us</h3>
+                    <p class="text-gray-400">Email: support@mannsathi.edu</p>
+                    <p class="text-gray-400">Phone: +91 XXX-XXXX-XXX</p>
+                </div>
+            </div>
+            <div class="border-t border-gray-800 mt-8 pt-8 text-center text-gray-400">
+                <p>© 2023 MannSathi. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+          // Dashboard switching functionality
+    function switchDashboard(dashboardType, event) {
+        // Hide all dashboards
+        document.querySelectorAll('.dashboard').forEach(dash => {
+            dash.classList.remove('active');
+        });
+        
+        // Remove active class from all tabs
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.classList.remove('active');
+        });
+        
+        // Show selected dashboard - FIXED THE ERROR HERE
+        document.getElementById(${dashboardType}-dashboard).classList.add('active');
+        
+        // Activate selected tab
+        event.currentTarget.classList.add('active');
+    }
+
+        // Simple chatbot functionality
+        document.addEventListener('DOMContentLoaded', function() {
+            const chatContainer = document.getElementById('chat-container');
+            const chatInput = document.querySelector('input');
+            const sendButton = document.querySelector('button');
+            
+            // Function to add message to chat
+            function addMessage(text, isUser) {
+                const messageDiv = document.createElement('div');
+                messageDiv.classList.add('chat-bubble');
+                messageDiv.classList.add(isUser ? 'user-message' : 'bot-message');
+                messageDiv.textContent = text;
+                chatContainer.appendChild(messageDiv);
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            }
+            
+            // Send message on button click
+            sendButton.addEventListener('click', function() {
+                if (chatInput.value.trim() !== '') {
+                    addMessage(chatInput.value, true);
+                    chatInput.value = '';
+                    
+                    // Simulate bot response after a short delay
+                    setTimeout(function() {
+                        addMessage("Thank you for sharing. Remember that it's okay to feel this way. Would you like to schedule a conversation with one of our counselors?", false);
+                    }, 1000);
+                }
+            });
+            
+            // Send message on Enter key
+            chatInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    sendButton.click();
+                }
+            });
+        });
+
+        // Mood logging function
+        function logMood(mood) {
+            alert(Thanks for logging your mood as ${mood}. This helps us provide better support.);
+            // In a real application, this would send data to a backend
+        }
+
+        // Toggle dyslexia-friendly font
+        function toggleDyslexiaMode() {
+            document.body.classList.toggle('dyslexia-mode');
+            alert('Dyslexia-friendly mode ' + (document.body.classList.contains('dyslexia-mode') ? 'enabled' : 'disabled'));
+        }
+
+        // Toggle offline mode
+        function toggleOfflineMode() {
+            alert('Offline mode ' + (document.body.classList.contains('offline-mode') ? 'disabled' : 'enabled'));
+            document.body.classList.toggle('offline-mode');
+        }
+
+        // Play audio function
+        function playAudio(type) {
+            const audioPlayer = document.getElementById('audio-player');
+            const audioElement = document.getElementById('audio-element');
+            
+            // In a real application, this would set the actual audio source
+            audioElement.src = "https://example.com/audio/" + type + ".mp3";
+            audioPlayer.classList.remove('hidden');
+            audioElement.play();
+        }
+
+        // Play video function
+        function playVideo() {
+            alert('Video playback would start here. In a real application, this would open a video player.');
+        }
+
+        // Toggle voice input for chatbot
+        function toggleVoiceInput() {
+            alert('Voice input ' + (document.body.classList.contains('voice-mode') ? 'disabled' : 'enabled'));
+            document.body.classList.toggle('voice-mode');
+        }
+
+        // Download chat history
+        function downloadChatHistory() {
+            alert('Chat history download would start here. In a real application, this would generate a PDF or text file.');
+        }
+
+        // Simulate wearable integration
+        function simulateWearableData() {
+            alert('Wearable integration would connect to health devices here.');
+        }
+          
+    </script>
+</body>
+</html>
