@@ -1108,7 +1108,7 @@
         });
         
         // Show selected dashboard - FIXED THE ERROR HERE
-        document.getElementById(${dashboardType}-dashboard).classList.add('active');
+        document.getElementById(`${dashboardType}-dashboard`).classList.add('active');
         
         // Activate selected tab
         event.currentTarget.classList.add('active');
@@ -1153,7 +1153,7 @@
 
         // Mood logging function
         function logMood(mood) {
-            alert(Thanks for logging your mood as ${mood}. This helps us provide better support.);
+            alert(`Thanks for logging your mood as ${mood}. This helps us provide better support.`);
             // In a real application, this would send data to a backend
         }
 
